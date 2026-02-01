@@ -60,15 +60,13 @@ def process_file(file_path: str) -> Tuple[str, List[Chunk]]:
             return file_path, []
 
         t_start = time.time()
-
         # Optimization: Read file once into memory for both checksum and parsing
         try:
             with open(file_path, 'rb') as f:
                 content = f.read()
-
-            # Checksum logic
-            current_checksum = hashlib.sha256(content).hexdigest()
-
+            # Calculate checksum from content
+            sha256_hash = hashlib.sha256(content)
+            current_checksum = sha256_hash.hexdigest()
             # Check if output already exists and is up to date
             if _output_dir:
                 rel_path = file_path.lstrip(os.sep)
@@ -93,6 +91,7 @@ def process_file(file_path: str) -> Tuple[str, List[Chunk]]:
                         pass # Ignore read errors, re-process
         except Exception as e:
             print(f"Error reading/checksumming {file_path}: {e}")
+            print(f"Error reading/checking {file_path}: {e}")
             return file_path, []
 
         t0 = time.time()
