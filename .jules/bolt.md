@@ -1,3 +1,3 @@
-## 2025-01-30 - Double I/O in File Processing
-**Learning:** The `process_file` function was reading the file twice (once for checksum, once for parsing). This is a common pattern when adding features (checksumming) without refactoring existing flows.
-**Action:** When seeing multiple `open()` calls on the same file path in a function, check if the content can be shared.
+
+**Learning:** The file processing pipeline was reading each source file twice: once for checksum calculation (streaming) and once for parsing (full read). Since source files are typically small enough to fit in memory, reading once into a buffer and using it for both operations significantly reduces I/O overhead.
+**Action:** When calculating checksums for files that will be parsed immediately after, read into memory once.
