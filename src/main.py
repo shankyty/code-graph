@@ -67,7 +67,6 @@ def process_file(file_path: str) -> Tuple[str, List[Chunk]]:
             # Calculate checksum from content
             sha256_hash = hashlib.sha256(content)
             current_checksum = sha256_hash.hexdigest()
-
             # Check if output already exists and is up to date
             if _output_dir:
                 rel_path = file_path.lstrip(os.sep)
