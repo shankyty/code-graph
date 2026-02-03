@@ -14,17 +14,17 @@ class BazelResolver(DependencyResolver):
 
     @lru_cache(maxsize=None)
     def _find_build_file_from_dir(self, current_dir: str) -> Optional[str]:
-        while True:
-            for name in ["BUILD", "BUILD.bazel"]:
-                build_path = os.path.join(current_dir, name)
-                if os.path.exists(build_path):
-                    return build_path
+        # Use recursion to leverage lru_cache for every level
+        for name in ["BUILD", "BUILD.bazel"]:
+            build_path = os.path.join(current_dir, name)
+            if os.path.exists(build_path):
+                return build_path
 
-            parent = os.path.dirname(current_dir)
-            if parent == current_dir:
-                break
-            current_dir = parent
-        return None
+        parent = os.path.dirname(current_dir)
+        if parent == current_dir:
+            return None
+
+        return self._find_build_file_from_dir(parent)
 
     @lru_cache(maxsize=None)
     def _parse_build_file(self, build_path: str) -> List[Dependency]:
