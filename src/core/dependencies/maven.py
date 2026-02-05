@@ -14,16 +14,19 @@ class MavenResolver(DependencyResolver):
 
     @lru_cache(maxsize=None)
     def _find_pom_from_dir(self, current_dir: str) -> Optional[str]:
-        # Traverse up to root
-        while True:
-            pom = os.path.join(current_dir, "pom.xml")
-            if os.path.exists(pom):
-                return pom
-            parent = os.path.dirname(current_dir)
-            if parent == current_dir:
-                break
-            current_dir = parent
-        return None
+        # Check current directory
+        pom = os.path.join(current_dir, "pom.xml")
+        if os.path.exists(pom):
+            return pom
+
+        # Check parent
+        parent = os.path.dirname(current_dir)
+        if parent == current_dir:
+            # Reached root
+            return None
+
+        # Recursive call (cached)
+        return self._find_pom_from_dir(parent)
 
     @lru_cache(maxsize=None)
     def _parse_pom(self, pom_path: str) -> List[Dependency]:
