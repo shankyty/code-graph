@@ -1,7 +1,7 @@
 import tree_sitter_java
 from tree_sitter import Language, Parser as TSParser, Query, QueryCursor, Node
 from src.core.interfaces import Parser, ParsedResult, ClassNode, MethodNode
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 class JavaParser(Parser):
     def __init__(self):
@@ -14,6 +14,12 @@ class JavaParser(Parser):
             self.package_query = Query(self.language, "(package_declaration) @package")
             self.class_query = Query(self.language, "(class_declaration) @class")
             self.method_query = Query(self.language, "(method_declaration) @method")
+
+            # Pre-allocate cursors
+            self.import_cursor = QueryCursor(self.import_query)
+            self.package_cursor = QueryCursor(self.package_query)
+            self.class_cursor = QueryCursor(self.class_query)
+            self.method_cursor = QueryCursor(self.method_query)
 
         except Exception as e:
             print(f"Error loading Java language: {e}")
@@ -29,13 +35,15 @@ class JavaParser(Parser):
         imports = self._extract_imports(root, code_str)
         package = self._extract_package(root, code_str)
 
-        classes = self._extract_classes(root, code_str, imports, package)
+        # Optimization: Pre-calculate short names to avoid repeated splitting
+        import_tuples = [(imp, imp.split('.')[-1]) for imp in imports]
+
+        classes = self._extract_classes(root, code_str, import_tuples, package)
 
         return ParsedResult(code=code_str, imports=imports, classes=classes)
 
     def _extract_package(self, root_node, code_str: str) -> str:
-        cursor = QueryCursor(self.package_query)
-        captures = cursor.captures(root_node)
+        captures = self.package_cursor.captures(root_node)
         for name, nodes in captures.items():
             if name == 'package':
                 for node in nodes:
@@ -45,8 +53,7 @@ class JavaParser(Parser):
 
     def _extract_imports(self, root_node, code_str: str) -> List[str]:
         imports = []
-        cursor = QueryCursor(self.import_query)
-        captures = cursor.captures(root_node)
+        captures = self.import_cursor.captures(root_node)
 
         if 'import' in captures:
              for node in captures['import']:
@@ -54,10 +61,9 @@ class JavaParser(Parser):
                  imports.append(text.replace('import ', '').replace(';', '').strip())
         return imports
 
-    def _extract_classes(self, root_node, code_str: str, file_imports: List[str], package: str) -> List[ClassNode]:
+    def _extract_classes(self, root_node, code_str: str, file_imports: List[Tuple[str, str]], package: str) -> List[ClassNode]:
         classes = []
-        cursor = QueryCursor(self.class_query)
-        captures = cursor.captures(root_node)
+        captures = self.class_cursor.captures(root_node)
 
         if 'class' in captures:
             for node in captures['class']:
@@ -65,7 +71,7 @@ class JavaParser(Parser):
 
         return classes
 
-    def _parse_class_node(self, node: Node, code_str: str, file_imports: List[str], package: str) -> ClassNode:
+    def _parse_class_node(self, node: Node, code_str: str, file_imports: List[Tuple[str, str]], package: str) -> ClassNode:
         name_node = node.child_by_field_name('name')
         name = code_str[name_node.start_byte:name_node.end_byte] if name_node else "Anonymous"
 
@@ -118,10 +124,9 @@ class JavaParser(Parser):
             annotations=annotations
         )
 
-    def _extract_methods(self, class_body_node: Node, code_str: str, file_imports: List[str]) -> List[MethodNode]:
+    def _extract_methods(self, class_body_node: Node, code_str: str, file_imports: List[Tuple[str, str]]) -> List[MethodNode]:
         methods = []
-        cursor = QueryCursor(self.method_query)
-        captures = cursor.captures(class_body_node)
+        captures = self.method_cursor.captures(class_body_node)
 
         if 'method' in captures:
             for node in captures['method']:
@@ -130,7 +135,7 @@ class JavaParser(Parser):
                 methods.append(self._parse_method_node(node, code_str, file_imports))
         return methods
 
-    def _parse_method_node(self, node: Node, code_str: str, file_imports: List[str]) -> MethodNode:
+    def _parse_method_node(self, node: Node, code_str: str, file_imports: List[Tuple[str, str]]) -> MethodNode:
         name_node = node.child_by_field_name('name')
         name = code_str[name_node.start_byte:name_node.end_byte] if name_node else "unknown"
 
@@ -159,8 +164,7 @@ class JavaParser(Parser):
 
         used_imports = []
         method_code = code_str[node.start_byte:node.end_byte]
-        for imp in file_imports:
-            short_name = imp.split('.')[-1]
+        for imp, short_name in file_imports:
             if short_name in method_code:
                  used_imports.append(imp)
 
