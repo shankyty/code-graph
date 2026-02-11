@@ -42,5 +42,35 @@ class TestJavaParser(unittest.TestCase):
         self.assertTrue(methods["toString"].is_override)
         self.assertIn("@Override", methods["toString"].annotations[0])
 
+    def test_used_imports(self):
+        parser = JavaParser()
+        code = b"""
+        package com.example;
+        import java.util.List;
+        import java.util.ArrayList;
+        import java.util.Map;
+
+        public class Test {
+            public void testMethod() {
+                List<String> l = new ArrayList<>();
+            }
+
+            public void otherMethod() {
+                // No imports used
+            }
+        }
+        """
+        result = parser.parse(code, "Test.java")
+        cls = result.classes[0]
+        methods = {m.name: m for m in cls.methods}
+
+        test_method = methods["testMethod"]
+        self.assertIn("java.util.List", test_method.used_imports)
+        self.assertIn("java.util.ArrayList", test_method.used_imports)
+        self.assertNotIn("java.util.Map", test_method.used_imports)
+
+        other_method = methods["otherMethod"]
+        self.assertEqual(len(other_method.used_imports), 0)
+
 if __name__ == '__main__':
     unittest.main()
