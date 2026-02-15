@@ -11,6 +11,7 @@ class TestJavaParser(unittest.TestCase):
 
         public class Test {
             public static void main(String[] args) {
+                List<String> list = null;
                 System.out.println("Hello");
             }
 
@@ -38,6 +39,10 @@ class TestJavaParser(unittest.TestCase):
         methods = {m.name: m for m in cls.methods}
         self.assertIn("main", methods)
         self.assertIn("toString", methods)
+
+        # Test used imports
+        self.assertIn("java.util.List", methods["main"].used_imports)
+        self.assertNotIn("java.io.File", methods["main"].used_imports)
 
         self.assertTrue(methods["toString"].is_override)
         self.assertIn("@Override", methods["toString"].annotations[0])
