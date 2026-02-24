@@ -1,3 +1,3 @@
-
-**Learning:** The file processing pipeline was reading each source file twice: once for checksum calculation (streaming) and once for parsing (full read). Since source files are typically small enough to fit in memory, reading once into a buffer and using it for both operations significantly reduces I/O overhead.
-**Action:** When calculating checksums for files that will be parsed immediately after, read into memory once.
+## 2024-05-23 - Import Parsing Optimization
+**Learning:** Pre-calculating derived values (like short class names from full imports) outside of nested loops can significantly reduce string processing overhead, especially when the inner loop runs frequently (e.g., for every method in a file).
+**Action:** When parsing hierarchical structures, perform data transformation at the highest possible level in the traversal to avoid repeated work in leaf nodes.
