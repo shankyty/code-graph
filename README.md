@@ -82,7 +82,7 @@ The `run.sh` script automatically detects available resources to ensure efficien
 
 To analyze the performance of the tool and identify bottlenecks, you can use the `profile.sh` script. This script wraps `py-spy` to generate a flamegraph of the execution.
 
-It accepts the same arguments as `run.sh`, with an optional `--profile-out` argument to specify the location of the flamegraph.
+It accepts the same arguments as `run.sh`, with an optional `--profile-out` argument to specify the location for the flamegraph.
 
 **Basic Profiling:**
 
