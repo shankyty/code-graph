@@ -123,14 +123,17 @@ class JavaParser(Parser):
         cursor = QueryCursor(self.method_query)
         captures = cursor.captures(class_body_node)
 
+        # Pre-compute short names once per class, not per method
+        parsed_imports = [(imp, imp.split('.')[-1]) for imp in file_imports]
+
         if 'method' in captures:
             for node in captures['method']:
                 if node.parent != class_body_node:
                     continue
-                methods.append(self._parse_method_node(node, code_str, file_imports))
+                methods.append(self._parse_method_node(node, code_str, parsed_imports))
         return methods
 
-    def _parse_method_node(self, node: Node, code_str: str, file_imports: List[str]) -> MethodNode:
+    def _parse_method_node(self, node: Node, code_str: str, parsed_imports: List[tuple]) -> MethodNode:
         name_node = node.child_by_field_name('name')
         name = code_str[name_node.start_byte:name_node.end_byte] if name_node else "unknown"
 
@@ -159,10 +162,9 @@ class JavaParser(Parser):
 
         used_imports = []
         method_code = code_str[node.start_byte:node.end_byte]
-        for imp in file_imports:
-            short_name = imp.split('.')[-1]
+        for full_imp, short_name in parsed_imports:
             if short_name in method_code:
-                 used_imports.append(imp)
+                 used_imports.append(full_imp)
 
         return MethodNode(
             name=name,
