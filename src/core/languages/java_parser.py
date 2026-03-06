@@ -1,7 +1,7 @@
 import tree_sitter_java
 from tree_sitter import Language, Parser as TSParser, Query, QueryCursor, Node
 from src.core.interfaces import Parser, ParsedResult, ClassNode, MethodNode
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 class JavaParser(Parser):
     def __init__(self):
@@ -124,13 +124,18 @@ class JavaParser(Parser):
         captures = cursor.captures(class_body_node)
 
         if 'method' in captures:
+            # ⚡ BOLT OPTIMIZATION: Pre-compute short names for imports once per class
+            # instead of splitting strings inside the method loop for every method.
+            # O(M * I) string splits becomes O(I) string splits, where M is methods and I is imports.
+            processed_imports = [(imp, imp.split('.')[-1]) for imp in file_imports]
+
             for node in captures['method']:
                 if node.parent != class_body_node:
                     continue
-                methods.append(self._parse_method_node(node, code_str, file_imports))
+                methods.append(self._parse_method_node(node, code_str, processed_imports))
         return methods
 
-    def _parse_method_node(self, node: Node, code_str: str, file_imports: List[str]) -> MethodNode:
+    def _parse_method_node(self, node: Node, code_str: str, processed_imports: List[Tuple[str, str]]) -> MethodNode:
         name_node = node.child_by_field_name('name')
         name = code_str[name_node.start_byte:name_node.end_byte] if name_node else "unknown"
 
@@ -159,8 +164,7 @@ class JavaParser(Parser):
 
         used_imports = []
         method_code = code_str[node.start_byte:node.end_byte]
-        for imp in file_imports:
-            short_name = imp.split('.')[-1]
+        for imp, short_name in processed_imports:
             if short_name in method_code:
                  used_imports.append(imp)
 
