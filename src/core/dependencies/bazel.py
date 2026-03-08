@@ -64,13 +64,21 @@ class BazelResolver(DependencyResolver):
         current_idx = start_index
         length = len(content)
 
+        # Optimization: use str.find() instead of char-by-char iteration
+        # This dramatically speeds up parsing for large BUILD files with many dependencies
         while current_idx < length and depth > 0:
-            char = content[current_idx]
-            if char == '[':
+            open_idx = content.find('[', current_idx)
+            close_idx = content.find(']', current_idx)
+
+            if close_idx == -1:
+                return None
+
+            if open_idx != -1 and open_idx < close_idx:
                 depth += 1
-            elif char == ']':
+                current_idx = open_idx + 1
+            else:
                 depth -= 1
-            current_idx += 1
+                current_idx = close_idx + 1
 
         if depth == 0:
             # Return content excluding the last closing bracket
