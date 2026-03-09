@@ -1,7 +1,7 @@
 import tree_sitter_java
 from tree_sitter import Language, Parser as TSParser, Query, QueryCursor, Node
 from src.core.interfaces import Parser, ParsedResult, ClassNode, MethodNode
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 class JavaParser(Parser):
     def __init__(self):
@@ -102,7 +102,9 @@ class JavaParser(Parser):
         body_node = node.child_by_field_name('body')
         methods = []
         if body_node:
-            methods = self._extract_methods(body_node, code_str, file_imports)
+            # Pre-compute (full_import, short_name) tuples to avoid redundant splitting per method
+            precomputed_imports = [(imp, imp.split('.')[-1]) for imp in file_imports]
+            methods = self._extract_methods(body_node, code_str, precomputed_imports)
 
         class_code = code_str[node.start_byte:node.end_byte]
 
@@ -118,7 +120,7 @@ class JavaParser(Parser):
             annotations=annotations
         )
 
-    def _extract_methods(self, class_body_node: Node, code_str: str, file_imports: List[str]) -> List[MethodNode]:
+    def _extract_methods(self, class_body_node: Node, code_str: str, precomputed_imports: List[Tuple[str, str]]) -> List[MethodNode]:
         methods = []
         cursor = QueryCursor(self.method_query)
         captures = cursor.captures(class_body_node)
@@ -127,10 +129,10 @@ class JavaParser(Parser):
             for node in captures['method']:
                 if node.parent != class_body_node:
                     continue
-                methods.append(self._parse_method_node(node, code_str, file_imports))
+                methods.append(self._parse_method_node(node, code_str, precomputed_imports))
         return methods
 
-    def _parse_method_node(self, node: Node, code_str: str, file_imports: List[str]) -> MethodNode:
+    def _parse_method_node(self, node: Node, code_str: str, precomputed_imports: List[Tuple[str, str]]) -> MethodNode:
         name_node = node.child_by_field_name('name')
         name = code_str[name_node.start_byte:name_node.end_byte] if name_node else "unknown"
 
@@ -159,8 +161,7 @@ class JavaParser(Parser):
 
         used_imports = []
         method_code = code_str[node.start_byte:node.end_byte]
-        for imp in file_imports:
-            short_name = imp.split('.')[-1]
+        for imp, short_name in precomputed_imports:
             if short_name in method_code:
                  used_imports.append(imp)
 
