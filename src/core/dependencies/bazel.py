@@ -65,12 +65,20 @@ class BazelResolver(DependencyResolver):
         length = len(content)
 
         while current_idx < length and depth > 0:
-            char = content[current_idx]
-            if char == '[':
+            next_close = content.find(']', current_idx)
+            if next_close == -1:
+                break
+
+            # Optimization: Use str.find to jump to the next relevant character
+            # We bound the search for '[' to next_close to avoid scanning too far.
+            next_open = content.find('[', current_idx, next_close)
+
+            if next_open != -1:
                 depth += 1
-            elif char == ']':
+                current_idx = next_open + 1
+            else:
                 depth -= 1
-            current_idx += 1
+                current_idx = next_close + 1
 
         if depth == 0:
             # Return content excluding the last closing bracket
