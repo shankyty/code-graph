@@ -64,13 +64,22 @@ class BazelResolver(DependencyResolver):
         current_idx = start_index
         length = len(content)
 
+        # Optimization: Use str.find() instead of char-by-char iteration.
+        # This prevents algorithmic regressions (O(N) scanning) on unbalanced or sparse segments.
         while current_idx < length and depth > 0:
-            char = content[current_idx]
-            if char == '[':
+            next_close = content.find(']', current_idx)
+            if next_close == -1:
+                break # Unbalanced, missing closing bracket
+
+            # Look for open brackets before the next close bracket
+            next_open = content.find('[', current_idx, next_close)
+
+            if next_open != -1:
                 depth += 1
-            elif char == ']':
+                current_idx = next_open + 1
+            else:
                 depth -= 1
-            current_idx += 1
+                current_idx = next_close + 1
 
         if depth == 0:
             # Return content excluding the last closing bracket
