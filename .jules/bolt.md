@@ -1,3 +1,3 @@
-
-**Learning:** The file processing pipeline was reading each source file twice: once for checksum calculation (streaming) and once for parsing (full read). Since source files are typically small enough to fit in memory, reading once into a buffer and using it for both operations significantly reduces I/O overhead.
-**Action:** When calculating checksums for files that will be parsed immediately after, read into memory once.
+## 2024-05-24 - Fast Bracket Matching with str.find()
+**Learning:** Python's character-by-character iteration over large strings (like parsing a BUILD file for balanced brackets) is significantly slower than O(N) approaches that leverage built-in C-optimized functions.
+**Action:** Use built-in string methods like `str.find()` with index state variables (e.g. `next_open`, `next_close`) to skip ahead to relevant characters when implementing balanced string or bracket parsing, reducing Python-level iteration overhead.
