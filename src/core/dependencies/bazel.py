@@ -64,13 +64,28 @@ class BazelResolver(DependencyResolver):
         current_idx = start_index
         length = len(content)
 
+        # Optimization: Instead of slow character-by-character iteration in Python,
+        # we use the highly optimized C-based str.find().
+        # To maintain O(N) complexity and prevent O(N^2) regressions on deep nesting,
+        # we cache next_open and next_close pointers, only updating them when passed.
+        next_open = content.find('[', current_idx)
+        next_close = content.find(']', current_idx)
+
         while current_idx < length and depth > 0:
-            char = content[current_idx]
-            if char == '[':
+            if next_open != -1 and next_open < current_idx:
+                next_open = content.find('[', current_idx)
+            if next_close != -1 and next_close < current_idx:
+                next_close = content.find(']', current_idx)
+
+            if next_close == -1:
+                break
+
+            if next_open != -1 and next_open < next_close:
                 depth += 1
-            elif char == ']':
+                current_idx = next_open + 1
+            else:
                 depth -= 1
-            current_idx += 1
+                current_idx = next_close + 1
 
         if depth == 0:
             # Return content excluding the last closing bracket
