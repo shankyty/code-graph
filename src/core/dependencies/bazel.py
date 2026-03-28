@@ -60,17 +60,23 @@ class BazelResolver(DependencyResolver):
 
     def _extract_balanced_block(self, content: str, start_index: int) -> Optional[str]:
         """Extracts content until the closing bracket ']', handling nested brackets."""
+        # ⚡ Bolt: Replaced character-by-character iteration with str.find() for O(N) parsing
+        # of balanced brackets, avoiding O(N^2) slice/index overhead on massive strings.
         depth = 1
         current_idx = start_index
-        length = len(content)
 
-        while current_idx < length and depth > 0:
-            char = content[current_idx]
-            if char == '[':
+        next_open = content.find('[', current_idx)
+        next_close = content.find(']', current_idx)
+
+        while next_close != -1 and depth > 0:
+            if next_open != -1 and next_open < next_close:
                 depth += 1
-            elif char == ']':
+                current_idx = next_open + 1
+                next_open = content.find('[', current_idx)
+            else:
                 depth -= 1
-            current_idx += 1
+                current_idx = next_close + 1
+                next_close = content.find(']', current_idx)
 
         if depth == 0:
             # Return content excluding the last closing bracket
