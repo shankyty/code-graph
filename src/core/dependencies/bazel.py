@@ -62,15 +62,25 @@ class BazelResolver(DependencyResolver):
         """Extracts content until the closing bracket ']', handling nested brackets."""
         depth = 1
         current_idx = start_index
-        length = len(content)
 
-        while current_idx < length and depth > 0:
-            char = content[current_idx]
-            if char == '[':
+        # Optimization: use str.find instead of O(N) character-by-character iteration
+        next_open = content.find('[', current_idx)
+        next_close = content.find(']', current_idx)
+
+        while depth > 0:
+            # If no more closing brackets exist, the block is unbalanced or incomplete
+            if next_close == -1:
+                break
+
+            # If an opening bracket comes before the next closing bracket
+            if next_open != -1 and next_open < next_close:
                 depth += 1
-            elif char == ']':
+                current_idx = next_open + 1
+                next_open = content.find('[', current_idx)
+            else:
                 depth -= 1
-            current_idx += 1
+                current_idx = next_close + 1
+                next_close = content.find(']', current_idx)
 
         if depth == 0:
             # Return content excluding the last closing bracket
