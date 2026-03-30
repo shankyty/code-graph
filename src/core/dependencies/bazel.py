@@ -64,13 +64,24 @@ class BazelResolver(DependencyResolver):
         current_idx = start_index
         length = len(content)
 
+        # Optimization: Use str.find() to skip directly to the next brackets instead of checking every character
+        next_open = content.find('[', current_idx)
+        next_close = content.find(']', current_idx)
+
         while current_idx < length and depth > 0:
-            char = content[current_idx]
-            if char == '[':
+            # If no more closing brackets exist, the block is malformed
+            if next_close == -1:
+                break
+
+            # If the next opening bracket is before the next closing bracket
+            if next_open != -1 and next_open < next_close:
                 depth += 1
-            elif char == ']':
+                current_idx = next_open + 1
+                next_open = content.find('[', current_idx)
+            else:
                 depth -= 1
-            current_idx += 1
+                current_idx = next_close + 1
+                next_close = content.find(']', current_idx)
 
         if depth == 0:
             # Return content excluding the last closing bracket
