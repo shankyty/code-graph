@@ -59,18 +59,31 @@ class BazelResolver(DependencyResolver):
         return deps
 
     def _extract_balanced_block(self, content: str, start_index: int) -> Optional[str]:
-        """Extracts content until the closing bracket ']', handling nested brackets."""
+        """Extracts content until the closing bracket ']', handling nested brackets using str.find() for performance."""
         depth = 1
         current_idx = start_index
-        length = len(content)
 
-        while current_idx < length and depth > 0:
-            char = content[current_idx]
-            if char == '[':
+        # Initialize pointers for next open and close brackets
+        next_open = content.find('[', current_idx)
+        next_close = content.find(']', current_idx)
+
+        while depth > 0:
+            if next_close == -1:
+                break # Malformed string or end of file before closing bracket
+
+            # If there's an open bracket before the next close bracket, we go deeper
+            if next_open != -1 and next_open < next_close:
                 depth += 1
-            elif char == ']':
+                current_idx = next_open + 1
+                # We consumed an open bracket, find the next one
+                next_open = content.find('[', current_idx)
+            else:
+                # Otherwise, we encountered a close bracket, decrease depth
                 depth -= 1
-            current_idx += 1
+                current_idx = next_close + 1
+                # We consumed a close bracket, find the next one (only if we still need to process)
+                if depth > 0:
+                    next_close = content.find(']', current_idx)
 
         if depth == 0:
             # Return content excluding the last closing bracket
