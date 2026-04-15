@@ -120,14 +120,11 @@ class JavaParser(Parser):
 
     def _extract_methods(self, class_body_node: Node, code_str: str, file_imports: List[str]) -> List[MethodNode]:
         methods = []
-        cursor = QueryCursor(self.method_query)
-        captures = cursor.captures(class_body_node)
-
-        if 'method' in captures:
-            for node in captures['method']:
-                if node.parent != class_body_node:
-                    continue
-                methods.append(self._parse_method_node(node, code_str, file_imports))
+        # Optimization: Iterate directly over children instead of using QueryCursor.
+        # This is significantly faster for direct structural children like methods in a class body.
+        for child in class_body_node.children:
+            if child.type == 'method_declaration':
+                methods.append(self._parse_method_node(child, code_str, file_imports))
         return methods
 
     def _parse_method_node(self, node: Node, code_str: str, file_imports: List[str]) -> MethodNode:
