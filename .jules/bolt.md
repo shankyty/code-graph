@@ -1,3 +1,6 @@
 
 **Learning:** The file processing pipeline was reading each source file twice: once for checksum calculation (streaming) and once for parsing (full read). Since source files are typically small enough to fit in memory, reading once into a buffer and using it for both operations significantly reduces I/O overhead.
 **Action:** When calculating checksums for files that will be parsed immediately after, read into memory once.
+## 2024-04-25 - Python Tree-sitter AST Iteration is faster than QueryCursor
+**Learning:** Benchmarks indicate that when using the Python bindings for `tree-sitter` to find direct structural children (such as `package_declaration`, `import_declaration` in the root, or `method_declaration` within a `class_body`), iterating directly over `node.children` and checking `child.type` is an order of magnitude faster than evaluating `tree-sitter` queries using `QueryCursor` (0.009s vs 0.11s for 10000 iterations).
+**Action:** Always prefer direct iteration over `node.children` and checking `child.type` over `QueryCursor` and `captures` when searching for direct structural children to significantly boost parsing performance. Reserve `QueryCursor` for extracting deeply nested elements (like inner classes) where manual traversal would be overly complex.
