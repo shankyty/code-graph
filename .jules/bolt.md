@@ -1,3 +1,3 @@
-
-**Learning:** The file processing pipeline was reading each source file twice: once for checksum calculation (streaming) and once for parsing (full read). Since source files are typically small enough to fit in memory, reading once into a buffer and using it for both operations significantly reduces I/O overhead.
-**Action:** When calculating checksums for files that will be parsed immediately after, read into memory once.
+## 2024-05-24 - Faster AST parsing and string splitting
+**Learning:** In Python tree-sitter bindings, iterating directly over node.children is significantly faster than using QueryCursor for direct structural children. Also, str.rpartition('.')[-1] is faster than str.split('.')[-1] for extracting the last segment.
+**Action:** Use direct AST iteration for simple shallow extractions, and rpartition for string suffix extraction in tight loops.
