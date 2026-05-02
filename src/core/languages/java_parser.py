@@ -160,7 +160,8 @@ class JavaParser(Parser):
         used_imports = []
         method_code = code_str[node.start_byte:node.end_byte]
         for imp in file_imports:
-            short_name = imp.split('.')[-1]
+            # Optimization: rpartition is faster than split for single-character delimiters
+            short_name = imp.rpartition('.')[-1]
             if short_name in method_code:
                  used_imports.append(imp)
 
