@@ -120,14 +120,9 @@ class JavaParser(Parser):
 
     def _extract_methods(self, class_body_node: Node, code_str: str, file_imports: List[str]) -> List[MethodNode]:
         methods = []
-        cursor = QueryCursor(self.method_query)
-        captures = cursor.captures(class_body_node)
-
-        if 'method' in captures:
-            for node in captures['method']:
-                if node.parent != class_body_node:
-                    continue
-                methods.append(self._parse_method_node(node, code_str, file_imports))
+        for child in class_body_node.children:
+            if child.type == 'method_declaration':
+                methods.append(self._parse_method_node(child, code_str, file_imports))
         return methods
 
     def _parse_method_node(self, node: Node, code_str: str, file_imports: List[str]) -> MethodNode:
@@ -160,7 +155,7 @@ class JavaParser(Parser):
         used_imports = []
         method_code = code_str[node.start_byte:node.end_byte]
         for imp in file_imports:
-            short_name = imp.split('.')[-1]
+            short_name = imp.rpartition('.')[-1]
             if short_name in method_code:
                  used_imports.append(imp)
 
