@@ -1,10 +1,28 @@
 import json
 import os
 from src.core.interfaces import Writer, Chunk
-from dataclasses import asdict
-from typing import List
+from typing import List, Any, Dict
 
 class JSONWriter(Writer):
+    def _chunk_to_dict(self, chunk: Chunk) -> Dict[str, Any]:
+        return {
+            "id": chunk.id,
+            "file_path": chunk.file_path,
+            "language": chunk.language,
+            "kind": chunk.kind,
+            "code": chunk.code,
+            "metadata": chunk.metadata,
+            "package": chunk.package,
+            "extends": chunk.extends,
+            "implements": chunk.implements,
+            "imports": chunk.imports,
+            "dependencies": [{"name": d.name, "version": d.version, "type": d.type} for d in chunk.dependencies],
+            "signature": chunk.signature,
+            "is_override": chunk.is_override,
+            "parent_id": chunk.parent_id,
+            "children": [self._chunk_to_dict(c) for c in chunk.children]
+        }
+
     def write(self, chunks: List[Chunk], output_path: str) -> None:
         # output_path is treated as a root directory
         base_dir = os.path.abspath(output_path)
@@ -23,7 +41,7 @@ class JSONWriter(Writer):
             os.makedirs(os.path.dirname(dest_path), exist_ok=True)
 
             with open(dest_path, 'w', encoding='utf-8') as f:
-                json.dump(asdict(chunk), f, indent=2)
+                json.dump(self._chunk_to_dict(chunk), f, indent=2)
 
 class TextWriter(Writer):
     def write(self, chunks: List[Chunk], output_path: str) -> None:
