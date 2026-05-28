@@ -1,8 +1,29 @@
 import json
 import os
-from src.core.interfaces import Writer, Chunk
-from dataclasses import asdict
+from src.core.interfaces import Writer, Chunk, Dependency
+from dataclasses import fields
 from typing import List
+
+_CHUNK_FIELDS = fields(Chunk)
+_DEP_FIELDS = fields(Dependency)
+
+def _chunk_to_dict(c: Chunk) -> dict:
+    # Custom serialization avoids deepcopy overhead from asdict
+    d = {}
+    for f in _CHUNK_FIELDS:
+        val = getattr(c, f.name)
+        if val is None:
+            d[f.name] = None
+        elif f.name == 'children':
+            d['children'] = [_chunk_to_dict(child) for child in val]
+        elif f.name == 'dependencies':
+            d['dependencies'] = [
+                {df.name: getattr(dep, df.name) for df in _DEP_FIELDS}
+                for dep in val
+            ]
+        else:
+            d[f.name] = val
+    return d
 
 class JSONWriter(Writer):
     def write(self, chunks: List[Chunk], output_path: str) -> None:
@@ -23,7 +44,7 @@ class JSONWriter(Writer):
             os.makedirs(os.path.dirname(dest_path), exist_ok=True)
 
             with open(dest_path, 'w', encoding='utf-8') as f:
-                json.dump(asdict(chunk), f, indent=2)
+                json.dump(_chunk_to_dict(chunk), f, indent=2)
 
 class TextWriter(Writer):
     def write(self, chunks: List[Chunk], output_path: str) -> None:
