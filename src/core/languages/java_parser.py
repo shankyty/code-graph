@@ -34,24 +34,22 @@ class JavaParser(Parser):
         return ParsedResult(code=code_str, imports=imports, classes=classes)
 
     def _extract_package(self, root_node, code_str: str) -> str:
-        cursor = QueryCursor(self.package_query)
-        captures = cursor.captures(root_node)
-        for name, nodes in captures.items():
-            if name == 'package':
-                for node in nodes:
-                    text = code_str[node.start_byte:node.end_byte]
-                    return text.replace('package ', '').replace(';', '').strip()
+        # Performance optimization: iterating node.children is faster than QueryCursor
+        # for direct structural children like package_declaration
+        for child in root_node.children:
+            if child.type == 'package_declaration':
+                text = code_str[child.start_byte:child.end_byte]
+                return text.replace('package ', '').replace(';', '').strip()
         return ""
 
     def _extract_imports(self, root_node, code_str: str) -> List[str]:
         imports = []
-        cursor = QueryCursor(self.import_query)
-        captures = cursor.captures(root_node)
-
-        if 'import' in captures:
-             for node in captures['import']:
-                 text = code_str[node.start_byte:node.end_byte]
-                 imports.append(text.replace('import ', '').replace(';', '').strip())
+        # Performance optimization: iterating node.children is faster than QueryCursor
+        # for direct structural children like import_declaration
+        for child in root_node.children:
+            if child.type == 'import_declaration':
+                text = code_str[child.start_byte:child.end_byte]
+                imports.append(text.replace('import ', '').replace(';', '').strip())
         return imports
 
     def _extract_classes(self, root_node, code_str: str, file_imports: List[str], package: str) -> List[ClassNode]:
@@ -120,14 +118,11 @@ class JavaParser(Parser):
 
     def _extract_methods(self, class_body_node: Node, code_str: str, file_imports: List[str]) -> List[MethodNode]:
         methods = []
-        cursor = QueryCursor(self.method_query)
-        captures = cursor.captures(class_body_node)
-
-        if 'method' in captures:
-            for node in captures['method']:
-                if node.parent != class_body_node:
-                    continue
-                methods.append(self._parse_method_node(node, code_str, file_imports))
+        # Performance optimization: iterating node.children is faster than QueryCursor
+        # for direct structural children like method_declaration in class_body
+        for child in class_body_node.children:
+            if child.type == 'method_declaration':
+                methods.append(self._parse_method_node(child, code_str, file_imports))
         return methods
 
     def _parse_method_node(self, node: Node, code_str: str, file_imports: List[str]) -> MethodNode:
@@ -160,7 +155,8 @@ class JavaParser(Parser):
         used_imports = []
         method_code = code_str[node.start_byte:node.end_byte]
         for imp in file_imports:
-            short_name = imp.split('.')[-1]
+            # Performance optimization: rpartition is faster than split for single-char delimiter
+            short_name = imp.rpartition('.')[-1]
             if short_name in method_code:
                  used_imports.append(imp)
 
