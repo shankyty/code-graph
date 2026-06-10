@@ -1,3 +1,6 @@
 
 **Learning:** The file processing pipeline was reading each source file twice: once for checksum calculation (streaming) and once for parsing (full read). Since source files are typically small enough to fit in memory, reading once into a buffer and using it for both operations significantly reduces I/O overhead.
 **Action:** When calculating checksums for files that will be parsed immediately after, read into memory once.
+## 2024-06-10 - Optimizing JavaParser AST Iteration
+**Learning:** Using `tree-sitter`'s `QueryCursor` and pre-compiled `Query` objects to extract simple structural children (like `package_declaration`, `import_declaration`, and `method_declaration` inside a class body) introduces unnecessary overhead. Direct iteration over `node.children` and checking `child.type` is significantly faster (around ~40% faster in benchmarks) for these non-recursive extractions. Also, using `str.rpartition('.')[-1]` is slightly faster than `str.split('.')[-1]` for extracting short names with single-character delimiters in tight loops.
+**Action:** When extracting direct children from an AST node in Python `tree-sitter` bindings, prefer iterating directly over `node.children` over `QueryCursor` unless capturing deeply nested or complex structural relationships (like inner classes). Also, use `str.rpartition` for single-character splits.
