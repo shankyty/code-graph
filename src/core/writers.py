@@ -1,8 +1,18 @@
 import json
 import os
+from functools import lru_cache
+from dataclasses import fields, is_dataclass
 from src.core.interfaces import Writer, Chunk
-from dataclasses import asdict
 from typing import List
+
+@lru_cache(maxsize=None)
+def _get_fields(cls):
+    return fields(cls)
+
+def _dataclass_default(obj):
+    if is_dataclass(obj):
+        return {f.name: getattr(obj, f.name) for f in _get_fields(type(obj))}
+    raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
 
 class JSONWriter(Writer):
     def write(self, chunks: List[Chunk], output_path: str) -> None:
@@ -23,7 +33,7 @@ class JSONWriter(Writer):
             os.makedirs(os.path.dirname(dest_path), exist_ok=True)
 
             with open(dest_path, 'w', encoding='utf-8') as f:
-                json.dump(asdict(chunk), f, indent=2)
+                json.dump(chunk, f, indent=2, default=_dataclass_default)
 
 class TextWriter(Writer):
     def write(self, chunks: List[Chunk], output_path: str) -> None:
