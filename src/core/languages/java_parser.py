@@ -10,10 +10,9 @@ class JavaParser(Parser):
             self.parser = TSParser(self.language)
 
             # Pre-compile queries
-            self.import_query = Query(self.language, "(import_declaration) @import")
-            self.package_query = Query(self.language, "(package_declaration) @package")
+            # Only class_query is pre-compiled for QueryCursor usage.
+            # package, import, and method extractions are optimized via direct node.children iteration.
             self.class_query = Query(self.language, "(class_declaration) @class")
-            self.method_query = Query(self.language, "(method_declaration) @method")
 
         except Exception as e:
             print(f"Error loading Java language: {e}")
@@ -34,23 +33,19 @@ class JavaParser(Parser):
         return ParsedResult(code=code_str, imports=imports, classes=classes)
 
     def _extract_package(self, root_node, code_str: str) -> str:
-        cursor = QueryCursor(self.package_query)
-        captures = cursor.captures(root_node)
-        for name, nodes in captures.items():
-            if name == 'package':
-                for node in nodes:
-                    text = code_str[node.start_byte:node.end_byte]
-                    return text.replace('package ', '').replace(';', '').strip()
+        # Optimized: Direct node.children iteration is much faster than QueryCursor for top-level nodes
+        for child in root_node.children:
+            if child.type == 'package_declaration':
+                text = code_str[child.start_byte:child.end_byte]
+                return text.replace('package ', '').replace(';', '').strip()
         return ""
 
     def _extract_imports(self, root_node, code_str: str) -> List[str]:
         imports = []
-        cursor = QueryCursor(self.import_query)
-        captures = cursor.captures(root_node)
-
-        if 'import' in captures:
-             for node in captures['import']:
-                 text = code_str[node.start_byte:node.end_byte]
+        # Optimized: Direct node.children iteration is much faster than QueryCursor for top-level nodes
+        for child in root_node.children:
+            if child.type == 'import_declaration':
+                 text = code_str[child.start_byte:child.end_byte]
                  imports.append(text.replace('import ', '').replace(';', '').strip())
         return imports
 
@@ -120,13 +115,10 @@ class JavaParser(Parser):
 
     def _extract_methods(self, class_body_node: Node, code_str: str, file_imports: List[str]) -> List[MethodNode]:
         methods = []
-        cursor = QueryCursor(self.method_query)
-        captures = cursor.captures(class_body_node)
-
-        if 'method' in captures:
-            for node in captures['method']:
-                if node.parent != class_body_node:
-                    continue
+        # Optimized: Direct node.children iteration is much faster than QueryCursor
+        # and avoids the need to check `node.parent != class_body_node`
+        for node in class_body_node.children:
+            if node.type == 'method_declaration':
                 methods.append(self._parse_method_node(node, code_str, file_imports))
         return methods
 
