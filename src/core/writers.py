@@ -1,8 +1,18 @@
 import json
 import os
+import dataclasses
+import functools
 from src.core.interfaces import Writer, Chunk
-from dataclasses import asdict
 from typing import List
+
+@functools.lru_cache(maxsize=None)
+def _get_fields(cls):
+    return dataclasses.fields(cls)
+
+def _dataclass_default(o):
+    if dataclasses.is_dataclass(o):
+        return {f.name: getattr(o, f.name) for f in _get_fields(type(o))}
+    raise TypeError(f"Object of type {type(o).__name__} is not JSON serializable")
 
 class JSONWriter(Writer):
     def write(self, chunks: List[Chunk], output_path: str) -> None:
@@ -23,7 +33,9 @@ class JSONWriter(Writer):
             os.makedirs(os.path.dirname(dest_path), exist_ok=True)
 
             with open(dest_path, 'w', encoding='utf-8') as f:
-                json.dump(asdict(chunk), f, indent=2)
+                # ⚡ Bolt: Using custom default handler with cached fields instead of asdict
+                # avoids expensive deepcopy overhead for deeply nested Chunk trees.
+                json.dump(chunk, f, indent=2, default=_dataclass_default)
 
 class TextWriter(Writer):
     def write(self, chunks: List[Chunk], output_path: str) -> None:
